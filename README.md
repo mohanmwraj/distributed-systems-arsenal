@@ -1,4 +1,14 @@
-# distributed-system-arsenal
+<h1 align="center">Distributed Systems Arsenal</h1>
+
+<p align="center">
+  <img alt="Java 21" src="https://img.shields.io/badge/Java-21-blue">
+  <a href="https://github.com/mohanmwraj/distributed-systems-arsenal/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/mohanmwraj/distributed-systems-arsenal/ci.yml?branch=main&label=ci&logo=github"></a>
+  <a href="agentic-service/README.md"><img alt="Spring Boot 3.5" src="https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F"></a>
+  <a href="migration-engine/README.md"><img alt="Apache Beam 2.78" src="https://img.shields.io/badge/Apache%20Beam-2.78-orange"></a>
+  <a href="chaos-lab/README.md"><img alt="Terraform GKE" src="https://img.shields.io/badge/Terraform-GKE-7B42BC"></a>
+  <img alt="Contributions welcome" src="https://img.shields.io/badge/Contributions-Welcome-blue">
+  <a href="#phases"><img alt="Docs available" src="https://img.shields.io/badge/Docs-Available-brightgreen"></a>
+</p>
 
 A reference repository of working, tested implementations for high-level design (HLD),
 low-level design (LLD) and AI engineering patterns. Each phase is a self-contained module
@@ -50,7 +60,7 @@ Jib · bash
 ## Layout
 
 ```
-distributed-system-arsenal/
+distributed-systems-arsenal/
 ├── pom.xml                      # reactor: builds every phase (not a shared parent)
 ├── mvnw, mvnw.cmd, .mvn/        # Maven wrapper (no local Maven needed)
 ├── chaos-lab/                   # Phase 3 (not a Maven module; layout in its README)
