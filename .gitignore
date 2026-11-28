@@ -1,41 +1,84 @@
-# Build output
+# =============================================================================================
+# distributed-system-arsenal
+# Phase 1 and 2 are Maven modules; Phase 3 (chaos-lab) is Terraform, Kubernetes and scripts.
+# =============================================================================================
+
+# ---------------------------------------------------------------- Java / Maven
 target/
 *.class
+dependency-reduced-pom.xml
+pom.xml.versionsBackup
+release.properties
+.flattened-pom.xml
 
-# Maven wrapper downloads
+# Maven wrapper downloads (the wrapper scripts and maven-wrapper.properties ARE committed)
 .mvn/wrapper/maven-wrapper.jar
 
-# IDE
-.idea/
-*.iml
-.vscode/
-.classpath
-.project
-.settings/
-.factorypath
+# JVM crash files, heap dumps and flight recordings. Chaos experiments can produce them, and
+# heap dumps contain whatever was in memory, including secrets.
+hs_err_pid*
+replay_pid*
+*.hprof
+*.jfr
 
-# OS
-.DS_Store
-Thumbs.db
-
-# Local secrets and env files
+# ---------------------------------------------------------------- Secrets and credentials
 .env
 .env.*
 *.pem
+*.key
+*.p12
+*.jks
 *-credentials.json
+application_default_credentials.json
 service-account*.json
+kubeconfig
+*.kubeconfig
 
-# Logs
-*.log
-
-# Terraform (chaos-lab): state holds the DB password and Redis AUTH string
+# ---------------------------------------------------------------- Terraform (chaos-lab)
+# State holds the Cloud SQL password and the Redis AUTH string. Never commit it.
 .terraform/
 *.tfstate
 *.tfstate.*
 *.tfplan
-terraform.tfvars
 crash.log
+crash.*.log
+# Variable files hold project ids and IPs; terraform.tfvars.example is the committed template.
+terraform.tfvars
+*.auto.tfvars
+*.tfvars.json
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+# .terraform.lock.hcl IS committed: it pins provider versions and checksums.
 
-# chaos-lab generated manifests and load-test results
+# ---------------------------------------------------------------- chaos-lab generated files
 chaos-lab/.rendered/
 chaos-lab/results/
+
+# ---------------------------------------------------------------- Logs
+*.log
+
+# ---------------------------------------------------------------- IDEs and tools
+.idea/
+*.iml
+out/
+.vscode/
+.history/
+.classpath
+.project
+.settings/
+.factorypath
+bin/
+*.swp
+*~
+.claude/settings.local.json
+
+# ---------------------------------------------------------------- OS
+.DS_Store
+._*
+Thumbs.db
+ehthumbs.db
+desktop.ini
