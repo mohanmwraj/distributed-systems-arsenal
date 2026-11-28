@@ -1,0 +1,28 @@
+# Local stand-ins for the GCP dependencies:
+#   postgres -> Cloud SQL for PostgreSQL (with pgvector, so it also serves as the vector store)
+#   gcs      -> Cloud Storage (fake-gcs-server speaks the GCS JSON API, including resumable uploads)
+#
+#   From the repo root:
+#   docker compose -f agentic-service/docker-compose.yml up -d
+#   ./mvnw -pl agentic-service spring-boot:run -Dspring-boot.run.profiles=local
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg17
+    environment:
+      POSTGRES_DB: arsenal
+      POSTGRES_USER: arsenal
+      POSTGRES_PASSWORD: arsenal
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB"]
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arsenal -d arsenal"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  gcs:
+    image: fsouza/fake-gcs-server:1.56.1
+    command: ["-scheme", "http", "-port", "4443", "-external-url", "http://localhost:4443", "-backend", "memory"]
+    ports:
+      - "4443:4443"

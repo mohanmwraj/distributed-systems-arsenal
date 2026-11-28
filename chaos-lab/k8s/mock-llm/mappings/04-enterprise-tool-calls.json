@@ -1,0 +1,37 @@
+{
+  "name": "First turn of the ENTERPRISE_DATA tool loop: two parallel tool calls, each a Cloud SQL query.",
+  "priority": 4,
+  "request": {
+    "method": "POST",
+    "urlPath": "/v1/messages",
+    "bodyPatterns": [{ "contains": "[[route:ENTERPRISE_DATA]]" }]
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "request-id": "req_mock_tool_use" },
+    "jsonBody": {
+      "id": "msg_mock_tool_use",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_mock_incidents",
+          "name": "get_service_incidents",
+          "input": { "serviceName": "checkout-api", "minSeverity": "SEV2", "sinceHours": 720 }
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_mock_customer",
+          "name": "get_customer_profile",
+          "input": { "customerId": "CUST-1001" }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "usage": { "input_tokens": 1400, "output_tokens": 70 }
+    },
+    "delayDistribution": { "type": "lognormal", "median": 400, "sigma": 0.4 }
+  }
+}

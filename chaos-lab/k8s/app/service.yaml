@@ -1,0 +1,22 @@
+# ClusterIP only: k6 runs inside the cluster, so there is no public endpoint for an
+# LLM-backed service and no cloud load balancer to orphan at teardown.
+#
+# L4 caveat worth knowing: kube-proxy balances CONNECTIONS, not requests. k6 keeps keep-alive
+# connections, so pods added by the HPA get little traffic until connections recycle. Tomcat
+# closes a connection after 1000 requests (server.tomcat.max-keep-alive-requests), which
+# rebalances within seconds at this request rate. See ARCHITECTURE.md section 6.
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentic-service
+  namespace: arsenal
+  labels:
+    app.kubernetes.io/name: agentic-service
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: agentic-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

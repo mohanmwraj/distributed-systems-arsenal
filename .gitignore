@@ -1,0 +1,41 @@
+# Build output
+target/
+*.class
+
+# Maven wrapper downloads
+.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local secrets and env files
+.env
+.env.*
+*.pem
+*-credentials.json
+service-account*.json
+
+# Logs
+*.log
+
+# Terraform (chaos-lab): state holds the DB password and Redis AUTH string
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars
+crash.log
+
+# chaos-lab generated manifests and load-test results
+chaos-lab/.rendered/
+chaos-lab/results/

@@ -1,0 +1,13 @@
+# Voluntary disruptions (node drain, upgrades, the drain-node chaos experiment) take at most
+# one pod at a time. It does NOT protect against involuntary ones: OOMKill, eviction under
+# node pressure, node failure, Spot preemption.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: agentic-service
+  namespace: arsenal
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: agentic-service

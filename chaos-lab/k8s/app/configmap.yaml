@@ -1,0 +1,46 @@
+# Non-secret configuration for agentic-service. ${...} placeholders are rendered by
+# scripts/deploy.sh from Terraform outputs. Secrets (DB password, Redis AUTH, API key) live in
+# the agentic-service-secrets Secret, which the script creates imperatively; secrets are never
+# written into a file in this repo.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agentic-service-config
+  namespace: arsenal
+data:
+  GCP_PROJECT_ID: "${PROJECT_ID}"
+  GCP_REGION: "${REGION}"
+
+  # Cloud SQL through the Java connector (TLS + IAM authorization), private IP only.
+  CLOUD_SQL_INSTANCE: "${CLOUD_SQL_CONNECTION_NAME}"
+  CLOUD_SQL_DATABASE: "arsenal"
+  SPRING_CLOUD_GCP_SQL_IPTYPES: "PRIVATE"
+  DB_USER: "agent_app"
+  # Connection budget: HPA max (20 pods) x 10 = 200, well under max_connections (500).
+  # The connection-exhaustion experiment raises this on purpose (INCIDENT-PLAYBOOK.md).
+  DB_POOL_SIZE: "10"
+
+  GCS_BUCKET: "${GCS_BUCKET}"
+
+  # Claude calls go to the in-cluster mock (k8s/mock-llm), so millions of requests cost zero
+  # tokens while the real routing, tool loop, admission control and SQL paths still run.
+  ANTHROPIC_BASE_URL: "${ANTHROPIC_BASE_URL}"
+
+  # Fleet-wide admission for Claude calls, in Memorystore. Sized so steady peak passes and the
+  # 2x/3x spikes are shed with 429 (the load-shedding behaviour the experiment measures).
+  REDIS_HOST: "${REDIS_HOST}"
+  REDIS_PORT: "${REDIS_PORT}"
+  LLM_ADMISSION_BACKEND: "redis"
+  LLM_ADMISSION_RPS: "${LLM_ADMISSION_RPS}"
+  LLM_ADMISSION_BURST: "2000"
+  LLM_ADMISSION_TIMEOUT: "500ms"
+  LLM_ADMISSION_EXPECTED_REPLICAS: "3"
+
+  # Per-request logging at millions of requests is a Cloud Logging bill, not an insight.
+  LOGGING_LEVEL_ROOT: "WARN"
+  LOGGING_LEVEL_COM_ARSENAL: "INFO"
+
+  # Heap is sized from the container memory LIMIT: 70% heap, 30% for metaspace, code cache,
+  # direct buffers and thread stacks. ExitOnOutOfMemoryError turns a heap OOM into a clean
+  # restart (exit code 3) instead of a half-dead JVM that still passes probes.
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70 -XX:InitialRAMPercentage=70 -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError"

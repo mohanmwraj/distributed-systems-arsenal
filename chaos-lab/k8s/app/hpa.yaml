@@ -1,0 +1,48 @@
+# Scale on CPU relative to the REQUEST (1 core). 60% leaves headroom for the 1-2 minutes a
+# new pod needs (schedule, pull, JVM start, Flyway, JIT warm-up) before it absorbs load.
+#
+# Why not memory: JVM heap is sized at start (InitialRAMPercentage) and rarely shrinks, so
+# memory utilisation says nothing about load and would scale up and never down.
+# Why not RPS or in-flight requests: better signals, but they need a custom-metrics adapter
+# for Managed Prometheus; noted as the next step in ARCHITECTURE.md.
+#
+# The maximum is also a DATABASE decision: 20 pods x DB_POOL_SIZE 10 = 200 connections, under
+# Cloud SQL max_connections (500). Raising maxReplicas without that arithmetic moves the
+# bottleneck from CPU to connection exhaustion.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: agentic-service
+  namespace: arsenal
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: agentic-service
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0 # react to spikes immediately
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 100 # at most double...
+          periodSeconds: 15
+        - type: Pods
+          value: 4 # ...or add 4 pods, whichever is more, every 15 s
+          periodSeconds: 15
+    scaleDown:
+      stabilizationWindowSeconds: 300 # don't flap between spikes
+      selectPolicy: Min
+      policies:
+        - type: Percent
+          value: 20
+          periodSeconds: 60

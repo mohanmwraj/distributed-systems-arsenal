@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  distributed-system-arsenal — reactor (aggregator) POM.
+
+  This POM only aggregates modules so `mvn verify` at the repo root builds every phase.
+  It is deliberately NOT the parent of the modules: each phase owns its own parent
+  (e.g. spring-boot-starter-parent) and can upgrade its stack independently. Coupling
+  unrelated services through a shared parent is how monorepos end up with a
+  "everyone upgrades Spring on the same day" problem.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.arsenal</groupId>
+    <artifactId>distributed-system-arsenal</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>distributed-system-arsenal</name>
+    <description>Reference implementations for HLD, LLD and AI engineering patterns.</description>
+
+    <modules>
+        <!-- Phase 1: Agentic Service (MCP tool routing, RAG, synthetic data) -->
+        <module>agentic-service</module>
+        <!-- Phase 2: Migration Engine (Apache Beam on Dataflow: windowing, DLQ, idempotent sinks) -->
+        <module>migration-engine</module>
+        <!-- Phase 3 modules are added here as they land. -->
+    </modules>
+</project>

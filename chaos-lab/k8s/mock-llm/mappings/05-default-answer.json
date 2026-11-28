@@ -1,0 +1,28 @@
+{
+  "name": "Everything else (DIRECT answers, RAG synthesis): a plain answer.",
+  "priority": 9,
+  "request": {
+    "method": "POST",
+    "urlPath": "/v1/messages"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "request-id": "req_mock_answer" },
+    "jsonBody": {
+      "id": "msg_mock_answer",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+        {
+          "type": "text",
+          "text": "Shard by a hash of the key, not its prefix: prefix sharding turns popular prefixes into hot partitions. Add a cache in front for reads, and plan the resharding path before you need it. [mock-llm]"
+        }
+      ],
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "usage": { "input_tokens": 900, "output_tokens": 180 }
+    },
+    "delayDistribution": { "type": "lognormal", "median": 800, "sigma": 0.5 }
+  }
+}

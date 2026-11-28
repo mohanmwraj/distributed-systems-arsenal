@@ -1,0 +1,32 @@
+{
+  "name": "Router call for a query carrying the ENTERPRISE_DATA marker: route to the SQL tool loop.",
+  "priority": 2,
+  "request": {
+    "method": "POST",
+    "urlPath": "/v1/messages",
+    "bodyPatterns": [
+      { "contains": "routing layer of an enterprise engineering assistant" },
+      { "contains": "[[route:ENTERPRISE_DATA]]" }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "request-id": "req_mock_router_enterprise" },
+    "jsonBody": {
+      "id": "msg_mock_router_enterprise",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"route\":\"ENTERPRISE_DATA\",\"confidence\":0.93,\"rationale\":\"Needs live incident and customer records.\",\"standaloneQuery\":null}"
+        }
+      ],
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "usage": { "input_tokens": 600, "output_tokens": 40 }
+    },
+    "delayDistribution": { "type": "lognormal", "median": 250, "sigma": 0.35 }
+  }
+}

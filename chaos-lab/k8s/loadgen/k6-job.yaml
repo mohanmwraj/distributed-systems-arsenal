@@ -1,0 +1,102 @@
+# Distributed k6 without an operator: an Indexed Job runs K6_PARALLELISM pods, and each pod
+# computes its own slice of the load from JOB_COMPLETION_INDEX (k6 execution segments).
+# k6 splits arrival rates and VU limits across the segments, so PEAK_RPS stays the fleet-wide
+# total. scripts/run-load-test.sh renders the ${...} placeholders, creates the k6-script
+# ConfigMap from load/load-test.js, starts this Job, releases the start barrier once every
+# generator is running (see the entry script), and collects every pod's summary.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-load-test
+  namespace: loadgen
+  labels:
+    app.kubernetes.io/name: k6
+    app.kubernetes.io/part-of: distributed-system-arsenal
+spec:
+  completionMode: Indexed
+  completions: ${K6_PARALLELISM}
+  parallelism: ${K6_PARALLELISM}
+  # A restarted pod would replay its segment from t=0 and distort the profile; a failed run is
+  # simply re-run.
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 7200
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: k6
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        pool: loadgen
+      tolerations:
+        - key: dedicated
+          operator: Equal
+          value: loadgen
+          effect: NoSchedule
+      topologySpreadConstraints:
+        # One generator per node: two k6 pods sharing a NIC and CPUs measure each other.
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: k6
+      containers:
+        - name: k6
+          image: grafana/k6:2.3.0
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              N="${K6_PARALLELISM}"
+              I="$JOB_COMPLETION_INDEX"
+              SEQ="0"; k=1
+              while [ "$k" -lt "$N" ]; do SEQ="$SEQ,$k/$N"; k=$((k + 1)); done
+              SEQ="$SEQ,1"
+              export K6_SEGMENT="$I/$N:$((I + 1))/$N"
+              # Start barrier. Generator pods land on nodes the autoscaler adds minutes apart;
+              # started on their own, each would begin the profile at a different moment and
+              # smear the 10 s spikes. run-load-test.sh writes one start time (node clock,
+              # epoch seconds) into every pod once all of them are running.
+              echo "k6 segment $K6_SEGMENT: waiting for the start signal"
+              waited=0
+              while [ ! -s /tmp/start-at ]; do
+                sleep 1; waited=$((waited + 1))
+                if [ "$waited" -ge 1800 ]; then echo "no start signal after 30 min; giving up"; exit 1; fi
+              done
+              START_AT="$(cat /tmp/start-at)"
+              NOW="$(date +%s)"
+              if [ "$START_AT" -gt "$NOW" ]; then sleep $((START_AT - NOW)); else echo "WARNING: started $((NOW - START_AT)) s late"; fi
+              echo "k6 segment $K6_SEGMENT of sequence $SEQ"
+              exec k6 run --no-usage-report \
+                --execution-segment "$K6_SEGMENT" --execution-segment-sequence "$SEQ" \
+                /scripts/load-test.js
+          env:
+            - name: TARGET_URL
+              value: "http://agentic-service.arsenal.svc.cluster.local:8080"
+            - name: PEAK_RPS
+              value: "${PEAK_RPS}"
+            - name: TIME_SCALE
+              value: "${TIME_SCALE}"
+            - name: MAX_VUS
+              value: "${MAX_VUS}"
+            - name: SYNTHETIC_SHARE
+              value: "0.2"
+            - name: ENTERPRISE_SHARE
+              value: "0.3"
+          resources:
+            # Each VU is a separate JS runtime: memory scales with in-flight requests. No CPU
+            # limit: a throttled load generator under-delivers load and blames the target.
+            requests:
+              cpu: "5"
+              memory: 16Gi
+            limits:
+              memory: 24Gi
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: k6-script

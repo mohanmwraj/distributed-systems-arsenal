@@ -1,0 +1,38 @@
+# Local profile: docker-compose Postgres (pgvector) + fake-gcs-server, offline embeddings.
+# Only ANTHROPIC_API_KEY (or `ant auth login`) is needed, and only for LLM-backed endpoints.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/arsenal
+    username: arsenal
+    password: arsenal
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 10
+  cloud:
+    gcp:
+      project-id: local-project
+      sql:
+        enabled: false   # plain JDBC URL above instead of the Cloud SQL socket factory
+  ai:
+    model:
+      embedding:
+        text: none
+        multimodal: none
+  # The Vertex AI connection auto-configuration has no on/off property and asserts a project ID,
+  # so the local profile excludes the Vertex embedding auto-configurations outright.
+  autoconfigure:
+    exclude:
+      - org.springframework.ai.model.vertexai.autoconfigure.embedding.VertexAiEmbeddingConnectionAutoConfiguration
+      - org.springframework.ai.model.vertexai.autoconfigure.embedding.VertexAiTextEmbeddingAutoConfiguration
+      - org.springframework.ai.model.vertexai.autoconfigure.embedding.VertexAiMultiModalEmbeddingAutoConfiguration
+
+arsenal:
+  storage:
+    bucket: arsenal-local
+    emulator-host: http://localhost:4443
+  embedding:
+    provider: local-hashing
+
+logging:
+  level:
+    com.arsenal: DEBUG

@@ -1,0 +1,22 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+#   cp chaos-lab/terraform/terraform.tfvars.example chaos-lab/terraform/terraform.tfvars
+
+# A dedicated, throwaway project. Teardown's last resort is deleting the whole project.
+project_id = "my-chaos-lab-project"
+
+# Who may reach the GKE control plane: your public IP (curl -s ifconfig.me) as a /32.
+master_authorized_cidrs = ["203.0.113.7/32"]
+
+# Label every resource with the date it must be gone by.
+expires_on = "2026-12-05"
+
+# Optional budget alerts at 25/50/75/90/100% of the budget (needs billing.budgets.create).
+# billing_account_id = "000000-000000-000000"
+# budget_alert_email = "you@example.com"
+# budget_amount_usd  = 500
+
+# Cost knobs: the maximum node counts cap the hourly burn rate.
+# app_max_nodes       = 6
+# loadgen_max_nodes   = 5     # >= K6_PARALLELISM + 1: one node per k6 generator, one for the mock LLM
+# app_spot            = false
+# sql_high_availability = true   # false halves Cloud SQL cost but disables the failover experiment

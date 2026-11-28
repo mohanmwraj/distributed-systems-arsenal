@@ -1,0 +1,29 @@
+{
+  "name": "Second turn of the tool loop: the request carries tool results, so answer.",
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/v1/messages",
+    "bodyPatterns": [{ "contains": "tool_use_id" }]
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "request-id": "req_mock_final_tools" },
+    "jsonBody": {
+      "id": "msg_mock_final_tools",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-opus-5-5",
+      "content": [
+        {
+          "type": "text",
+          "text": "checkout-api had 2 SEV2 incidents in the last 30 days (INC-1007, INC-1019); CUST-1001 is a GOLD-tier customer. [mock-llm]"
+        }
+      ],
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "usage": { "input_tokens": 1800, "output_tokens": 90 }
+    },
+    "delayDistribution": { "type": "lognormal", "median": 700, "sigma": 0.45 }
+  }
+}

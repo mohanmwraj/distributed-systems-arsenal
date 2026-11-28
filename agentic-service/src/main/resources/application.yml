@@ -1,0 +1,227 @@
+# =====================================================================================
+# agentic-service: production defaults (GCP). Local overrides live in application-local.yml.
+#
+# Capacity model, the one formula that ties this file together:
+#   concurrent requests  -> effectively unbounded (virtual threads), so NOT the bottleneck
+#   DB work              -> bounded by hikari.maximum-pool-size per instance
+#   LLM work             -> bounded by arsenal.synthetic.max-concurrent-llm-calls + rate limiter
+#   instances x pool size must stay below Cloud SQL max_connections minus admin headroom.
+# =====================================================================================
+
+spring:
+  application:
+    name: agentic-service
+
+  # One virtual thread per request (Tomcat) and for @Async/@Scheduled. Blocking I/O no longer
+  # consumes a platform thread, so the thread pool stops being the concurrency limit.
+  threads:
+    virtual:
+      enabled: true
+
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+  mvc:
+    problemdetails:
+      enabled: true
+
+  # ---------------------------------------------------------------- Cloud SQL (PostgreSQL)
+  datasource:
+    username: ${DB_USER:agent_app}
+    password: ${DB_PASSWORD:}
+    hikari:
+      pool-name: arsenal-hikari
+      # Fixed-size pool (min == max): no connection churn under bursty load. Size from the
+      # database's capacity, not from request concurrency. A common starting point is
+      # (2 x vCPU of the DB) / instances. Thousands of virtual threads share these 20.
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      minimum-idle: ${DB_POOL_SIZE:20}
+      # Fail fast: a virtual thread waiting 30 s for a connection is a request that should have
+      # been shed. 2 s turns pool exhaustion into fast errors instead of a latency cliff.
+      connection-timeout: 2000
+      validation-timeout: 1000
+      # Recycle before Cloud SQL / proxy / load balancer idle cut-offs silently kill sockets.
+      max-lifetime: 1680000
+      keepalive-time: 300000
+      idle-timeout: 600000
+      leak-detection-threshold: 20000
+      data-source-properties:
+        ApplicationName: agentic-service
+        reWriteBatchedInserts: true
+        tcpKeepAlive: true
+        prepareThreshold: 5
+
+  cloud:
+    gcp:
+      project-id: ${GCP_PROJECT_ID:}
+      sql:
+        enabled: true
+        database-name: ${CLOUD_SQL_DATABASE:arsenal}
+        # project:region:instance. The Cloud SQL connector handles IAM auth and TLS, with no IP
+        # allow-lists. Prefer private IP inside a VPC.
+        instance-connection-name: ${CLOUD_SQL_INSTANCE:my-project:us-central1:arsenal-pg}
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  # ---------------------------------------------------------------- Memorystore (Redis)
+  # Used only when arsenal.llm-admission.backend=redis. Timeouts are deliberately short: the
+  # limiter has a local fallback, so a slow Redis must cost milliseconds, not the 60 s default,
+  # on every Claude call during a failover.
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 250ms
+      connect-timeout: 500ms
+
+  ai:
+    model:
+      embedding:
+        text: vertexai
+        multimodal: none
+    vertex:
+      ai:
+        embedding:
+          project-id: ${GCP_PROJECT_ID:}
+          location: ${GCP_REGION:us-central1}
+          text:
+            options:
+              model: text-embedding-005
+    vectorstore:
+      pgvector:
+        # The schema belongs to Flyway (V3). Applications that run DDL at startup race each
+        # other during rolling deploys and need DDL privileges they should not have.
+        initialize-schema: false
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
+        dimensions: 768
+    mcp:
+      server:
+        name: arsenal-agentic-mcp
+        version: 1.0.0
+        type: SYNC
+        protocol: STREAMABLE
+        instructions: >-
+          Read-only tools over company data: customer, order and incident records (Cloud SQL),
+          engineering documents (Cloud Storage), and semantic search over the knowledge base.
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false
+        request-timeout: 30s
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  tomcat:
+    # With virtual threads, threads.max no longer bounds concurrency; connections do.
+    max-connections: 10000
+    accept-count: 500
+    connection-timeout: 5s
+    keep-alive-timeout: 30s
+    max-keep-alive-requests: 1000
+  compression:
+    enabled: true
+    mime-types: application/json,application/problem+json,application/x-ndjson
+    min-response-size: 2KB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+  health:
+    # Redis has a fallback (FailoverRateLimiter), so it must not be able to fail health checks:
+    # a Redis failover would otherwise mark every pod unready at once.
+    redis:
+      enabled: false
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        arsenal.llm.request: true
+  observations:
+    key-values:
+      application: agentic-service
+
+# =====================================================================================
+# Application settings (bound and validated by ArsenalProperties)
+# =====================================================================================
+arsenal:
+  llm:
+    api-key: ${ANTHROPIC_API_KEY:}
+    base-url: ${ANTHROPIC_BASE_URL:}
+    model: claude-opus-5-5
+    max-tokens: 16000
+    timeout: 180s
+    max-retries: 2
+    max-tool-iterations: 8
+    tool-timeout: 15s
+    max-tool-result-chars: 40000
+    server-side-fallbacks: true
+    effort: high
+  router:
+    model: claude-opus-5-5
+    max-tokens: 4096
+    effort: low
+    min-confidence: 0.55
+  rag:
+    top-k-per-query: 12
+    similarity-threshold: 0.35
+    query-variants: 3
+    rrf-k: 60
+    mmr-lambda: 0.7
+    max-chunks: 12
+    model-context-window-tokens: 1000000
+    reserved-output-tokens: 8000
+    max-context-tokens: 24000
+    token-safety-factor: 1.35
+    retrieval-timeout: 3s
+    chunk-size-tokens: 512
+    max-document-bytes: 2097152
+    ingestion-concurrency: 4
+    effort: medium
+  synthetic:
+    max-concurrent-llm-calls: 32
+    max-concurrent-jobs: 4
+    max-in-flight-batches-per-job: 16
+    llm-requests-per-second: 8
+    llm-burst: 16
+    records-per-batch: 20
+    max-records-per-job: 1000000
+    max-records-per-sync-request: 200
+    permit-timeout: 2s
+    sink-queue-capacity: 4096
+    output-prefix: synthetic
+    job-retention: 1h
+    effort: medium
+  tools:
+    max-rows: 50
+    max-document-chars: 20000
+    allowed-document-prefixes:
+      - docs/
+      - synthetic/
+    query-timeout: 5s
+  storage:
+    bucket: ${GCS_BUCKET:arsenal-documents}
+  embedding:
+    provider: vertex
+  # Fleet-wide admission for Claude calls (LlmAdmissionProperties). Off by default; the GKE
+  # deployment (chaos-lab) selects redis so the limit holds however far HPA scales out.
+  llm-admission:
+    backend: ${LLM_ADMISSION_BACKEND:none}
+    requests-per-second: ${LLM_ADMISSION_RPS:50}
+    burst: ${LLM_ADMISSION_BURST:100}
+    acquire-timeout: ${LLM_ADMISSION_TIMEOUT:2s}
+    redis-key: arsenal:llm-admission
+    expected-replicas: ${LLM_ADMISSION_EXPECTED_REPLICAS:1}
+    circuit-open-duration: 10s

@@ -1,0 +1,16 @@
+# Two namespaces, two blast radii: "arsenal" is the system under test, "loadgen" holds the
+# harness (k6 and the mock LLM). Deleting "arsenal" before `terraform destroy` is part of
+# teardown (scripts/teardown.sh).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: arsenal
+  labels:
+    app.kubernetes.io/part-of: distributed-system-arsenal
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: loadgen
+  labels:
+    app.kubernetes.io/part-of: distributed-system-arsenal

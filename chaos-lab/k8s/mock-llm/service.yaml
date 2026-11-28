@@ -1,0 +1,17 @@
+# agentic-service reaches the mock at http://mock-llm.loadgen.svc.cluster.local:8080
+# (ANTHROPIC_BASE_URL in k8s/app/configmap.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-llm
+  namespace: loadgen
+  labels:
+    app.kubernetes.io/name: mock-llm
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: mock-llm
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

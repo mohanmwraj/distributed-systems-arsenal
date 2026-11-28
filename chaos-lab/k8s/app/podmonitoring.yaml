@@ -1,0 +1,17 @@
+# Google Cloud Managed Service for Prometheus scrapes the app's Micrometer endpoint: HTTP
+# latency histograms, JVM heap and GC, Hikari pool, LLM latency and admission counters.
+# 30 s rather than 15 s halves the sample bill; at 20 pods the histograms are thousands of
+# series per pod.
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: agentic-service
+  namespace: arsenal
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: agentic-service
+  endpoints:
+    - port: http
+      path: /actuator/prometheus
+      interval: 30s
